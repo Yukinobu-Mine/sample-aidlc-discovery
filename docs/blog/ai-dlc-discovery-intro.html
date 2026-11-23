@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI-DLC Discovery のご紹介</title>
+<style>
+  :root {
+    --ink: #1d2733; --muted: #5b6470; --line: #dfe3ea; --bg: #f4f5f7;
+    --base: #1f4e79; --base-l: #e8f0f9;
+    --signals: #2563a8; --signals-l: #e8f0f9;
+    --wb: #6b46a8; --wb-l: #efe9f7;
+    --proto: #b86e00; --proto-l: #fdf3e3;
+    --validate: #b23b3b; --validate-l: #fbeaea;
+    --handoff: #2f7d4f; --handoff-l: #e8f3ec;
+    --font: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #20252c; overflow: hidden; }
+  body { font-family: var(--font); color: var(--ink); }
+  .deck { position: absolute; top: 50%; left: 50%; width: 1280px; height: 720px; transform-origin: center center; }
+
+  /* Slide frame */
+  .slide { --c: var(--base); --cl: var(--base-l); position: absolute; inset: 0; background: #fff; display: none; flex-direction: column; padding: 34px 60px 40px; overflow: hidden; }
+  .slide.active { display: flex; }
+  .slide[data-theme="signals"] { --c: var(--signals); --cl: var(--signals-l); }
+  .slide[data-theme="wb"] { --c: var(--wb); --cl: var(--wb-l); }
+  .slide[data-theme="proto"] { --c: var(--proto); --cl: var(--proto-l); }
+  .slide[data-theme="validate"] { --c: var(--validate); --cl: var(--validate-l); }
+  .slide[data-theme="handoff"] { --c: var(--handoff); --cl: var(--handoff-l); }
+  .slide::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 8px; background: var(--c); }
+  .chap { font-size: 16px; font-weight: 700; color: var(--c); letter-spacing: .02em; margin-bottom: 6px; }
+  .slide h2 { font-size: 36px; line-height: 1.3; margin: 0 0 20px; padding-left: 16px; border-left: 8px solid var(--c); }
+  .body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 16px; }
+  .pno { position: absolute; right: 28px; bottom: 14px; font-size: 15px; color: var(--muted); }
+
+  p { font-size: 24px; line-height: 1.55; margin: 0; }
+  ul, ol { margin: 0; padding-left: 1.3em; }
+  li { font-size: 24px; line-height: 1.5; margin: 4px 0; }
+  .sm p, .sm li, p.sm { font-size: 20px; }
+  .xs p, .xs li, p.xs { font-size: 18px; }
+  .lead { font-size: 28px; line-height: 1.55; }
+  .muted { color: var(--muted); }
+  .note { font-size: 17px; color: var(--muted); }
+  b, strong { font-weight: 700; }
+  .accent { color: var(--c); font-weight: 700; }
+  code { font-family: Menlo, Consolas, monospace; font-size: .85em; background: var(--bg); padding: 1px 6px; border-radius: 4px; }
+  .en { font-weight: 700; }
+
+  /* Tables */
+  table { border-collapse: collapse; width: 100%; font-size: 21px; line-height: 1.4; }
+  th, td { border: 1px solid var(--line); padding: 7px 12px; text-align: left; vertical-align: top; }
+  th { background: var(--cl); color: var(--ink); font-weight: 700; white-space: nowrap; }
+  td:first-child { font-weight: 700; }
+  table.t17 { font-size: 19px; } table.t17 th, table.t17 td { padding: 6px 10px; }
+  table.t16 { font-size: 17px; } table.t16 th, table.t16 td { padding: 5px 10px; }
+  table.t15 { font-size: 16px; } table.t15 th, table.t15 td { padding: 4px 10px; }
+  td.c { text-align: center; }
+  .fn { font-size: 15px; color: var(--muted); font-weight: 400; font-family: Menlo, Consolas, monospace; display: block; }
+
+  /* Figures */
+  .fig { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+  .fig img { max-width: 100%; max-height: 100%; }
+
+  /* Layout helpers */
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
+  .cols-64 { display: grid; grid-template-columns: 1.5fr 1fr; gap: 32px; }
+  .blocks { display: grid; gap: 20px; }
+  .b2 { grid-template-columns: 1fr 1fr; } .b3 { grid-template-columns: 1fr 1fr 1fr; } .b4 { grid-template-columns: 1fr 1fr; }
+  .block { background: var(--bg); border-top: 6px solid var(--c); border-radius: 8px; padding: 16px 20px; }
+  .block h3 { font-size: 23px; margin: 0 0 8px; color: var(--c); }
+  .block p, .block li { font-size: 20px; line-height: 1.5; }
+  .callout { background: var(--cl); border-left: 6px solid var(--c); border-radius: 6px; padding: 14px 20px; }
+  .callout p { font-size: 22px; }
+  .quote { font-size: 30px; font-weight: 700; line-height: 1.5; border-left: 8px solid var(--c); padding: 10px 24px; background: var(--cl); border-radius: 0 8px 8px 0; }
+
+  /* Steps (flow) */
+  .steps { display: flex; flex-wrap: wrap; gap: 10px 0; list-style: none; padding: 0; counter-reset: s; }
+  .steps li { counter-increment: s; font-size: 20px; margin: 0; padding: 10px 16px 10px 14px; background: var(--cl); border-radius: 8px; position: relative; margin-right: 26px; }
+  .steps li::before { content: counter(s); display: inline-block; width: 28px; height: 28px; line-height: 28px; text-align: center; border-radius: 50%; background: var(--c); color: #fff; font-weight: 700; font-size: 16px; margin-right: 8px; }
+  .steps li:not(:last-child)::after { content: "→"; position: absolute; right: -22px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 20px; }
+
+  /* Questions */
+  .qs { list-style: none; padding: 0; counter-reset: q; display: grid; gap: 12px; }
+  .qs li { counter-increment: q; font-size: 25px; line-height: 1.45; margin: 0; padding: 10px 16px 10px 64px; background: var(--bg); border-radius: 8px; position: relative; }
+  .qs li::before { content: "Q" counter(q); position: absolute; left: 14px; top: 10px; font-weight: 700; color: var(--c); }
+  .qs.two { grid-template-columns: 1fr 1fr; }
+  .qs.sm li { font-size: 22px; }
+
+  /* Checklist */
+  .check { list-style: none; padding: 0; display: grid; gap: 8px; }
+  .check li { font-size: 23px; margin: 0; padding-left: 38px; position: relative; line-height: 1.45; }
+  .check li::before { content: ""; position: absolute; left: 0; top: 5px; width: 22px; height: 22px; border: 2.5px solid var(--c); border-radius: 4px; }
+  .check.sm li { font-size: 21px; }
+  .ck-q { font-size: 30px; font-weight: 700; line-height: 1.45; padding: 18px 26px; background: var(--c); color: #fff; border-radius: 10px; }
+  .ck-label { font-size: 18px; font-weight: 700; color: var(--c); margin-bottom: 4px; }
+
+  /* Review points */
+  .rv { list-style: none; padding: 0; display: grid; gap: 6px; }
+  .rv li { font-size: 22px; margin: 0; padding-left: 28px; position: relative; line-height: 1.45; }
+  .rv li::before { content: "✓"; position: absolute; left: 0; color: var(--c); font-weight: 700; }
+  .rv.xs li { font-size: 19px; }
+  .rv.xxs li { font-size: 17px; line-height: 1.4; }
+  .pit { font-size: 19px; background: #fff7e6; border-left: 6px solid #b86e00; padding: 10px 16px; border-radius: 6px; line-height: 1.5; }
+  .pit b { color: #8a5a00; }
+  .h3 { font-size: 22px; font-weight: 700; color: var(--c); margin: 0 0 6px; }
+
+  /* Phase overview (deck A, chapter 4) */
+  .ph-lead { font-size: 22px; line-height: 1.5; }
+  .ph-lead b { color: var(--c); }
+  .ph { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+  .ph > div { display: flex; flex-direction: column; gap: 14px; }
+  .ph ol li { font-size: 19px; line-height: 1.45; margin: 3px 0; }
+  .ph .rv li { font-size: 18px; line-height: 1.45; }
+  .ph .h3 { font-size: 20px; margin: 0 0 4px; }
+  .slide h2.h2s { font-size: 32px; }
+  .slide h2 .tr { font-size: 22px; font-weight: 700; color: var(--muted); margin-left: 4px; }
+  .ph > div:last-child { gap: 4px; }
+  .ph > div:last-child .note { margin-top: 10px; }
+  .ph td:first-child, table.nw td:nth-child(-n+2) { white-space: nowrap; }
+
+  /* Title & dividers */
+  .slide.cover { background: var(--base); color: #fff; justify-content: center; padding: 80px; }
+  .slide.cover::before { display: none; }
+  .cover h1 { font-size: 64px; margin: 0 0 24px; line-height: 1.25; }
+  .cover p { font-size: 30px; opacity: .9; }
+  .slide.divider { background: var(--c); color: #fff; padding: 64px 72px; }
+  .slide.divider::before { display: none; }
+  .divider .num { font-size: 22px; font-weight: 700; opacity: .85; }
+  .divider h1 { font-size: 60px; margin: 6px 0 10px; }
+  .divider .q { font-size: 32px; font-weight: 700; margin-bottom: 14px; }
+  .divider .aim { font-size: 22px; opacity: .92; margin-bottom: 28px; }
+  .divider .steps li { background: rgba(255,255,255,.16); color: #fff; }
+  .divider .steps li::before { background: #fff; color: var(--c); }
+  .divider .steps li:not(:last-child)::after { color: #fff; }
+  .divider .pno { color: rgba(255,255,255,.8); }
+  .tree { font-family: Menlo, Consolas, monospace; font-size: 19px; line-height: 1.55; background: var(--bg); padding: 18px 22px; border-radius: 8px; white-space: pre; margin: 0; }
+
+  /* Print: one slide per page */
+  @media print {
+    @page { size: 1280px 720px; margin: 0; }
+    html, body { background: #fff; overflow: visible; height: auto; }
+    .deck { position: static; transform: none !important; width: 1280px; height: auto; }
+    .slide { display: flex !important; position: relative; width: 1280px; height: 720px; break-after: page; page-break-after: always; }
+  }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+</style>
+</head>
+<body>
+<div class="deck" id="deck">
+
+<section class="slide cover">
+  <h1>AI-DLC Discovery<br>のご紹介</h1>
+  <p>顧客の声から「最初に作るもの」を決める</p>
+</section>
+<section class="slide" data-chap="はじめに">
+  <h2>ディスカバリーとデリバリー</h2>
+  <div class="body">
+    <p>プロダクトマネジメントでは、開発の仕事を 2 つに分けて考えます（Marty Cagan『INSPIRED』）。</p>
+    <div class="blocks b2" style="margin-top:12px">
+      <div class="block"><h3 style="font-size:30px">ディスカバリー</h3><p style="font-size:24px">顧客が本当に必要としているものを見つけ、何を作るべきかを決める仕事</p></div>
+      <div class="block" style="border-top-color:#9aa3ad"><h3 style="font-size:30px;color:var(--ink)">デリバリー</h3><p style="font-size:24px">それを作って、顧客に届ける仕事</p></div>
+    </div>
+  </div>
+</section>
+<section class="slide" data-chap="はじめに">
+  <h2>デリバリーは速くなった</h2>
+  <div class="body">
+    <ul>
+      <li>AI コーディングアシスタントで、デリバリーは速くなった</li>
+      <li>でも、ディスカバリーが変わらなければ、顧客に届く価値は増えない</li>
+      <li>思い込みや声の大きい人の意見で決めれば、<b>顧客が必要としないものが早くできるだけ</b></li>
+      <li>開発が速いほど、間違った方向に進む距離も長くなる</li>
+    </ul>
+    <div class="quote" style="margin-top:20px">次に作る機能を選んだ根拠を、<br>顧客の言葉と数字で説明できますか？</div>
+  </div>
+</section>
+<section class="slide" data-chap="1. AI-DLC Discovery とは">
+  <h2>AI-DLC Discovery とは</h2>
+  <div class="body">
+    <p>顧客の声に裏付けられたエビデンスで、ディスカバリーを行う方法論です。チームはワークショップの形で集まり、エージェントスキルを使って AI アシスタントと進めます。</p>
+    <div class="cols-64" style="margin-top:6px">
+      <div>
+        <div class="h3">目的</div>
+        <ol>
+          <li>顧客のエビデンスで、最初に取り組む問題を 1 つに決める</li>
+          <li>作る前に、価値と使いやすさを安く確かめる</li>
+          <li>決めたことと分からないことを、1 つの文書で開発に渡す</li>
+        </ol>
+      </div>
+      <div class="sm">
+        <div class="h3">扱うこと</div>
+        <p>誰の、どんな問題を、なぜ解くか</p>
+        <div class="h3" style="margin-top:14px">扱わないこと（開発の仕事）</div>
+        <p>アーキテクチャ、モデルの選定、データの設計、運用の準備</p>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="slide" data-chap="1. AI-DLC Discovery とは">
+  <h2>AI-DLC への引き継ぎ</h2>
+  <div class="body">
+    <p class="sm">AI-DLC: AI 駆動開発ライフサイクル（AI-Driven Development Lifecycle）。AI-DLC Discovery の成果は、AI-DLC に引き継ぎます。</p>
+    <div class="fig"><img src="images/fig-1-1-aidlc-position.svg" alt="AI-DLC と AI-DLC Discovery の関係"></div>
+    <p class="sm">Discovery brief が AI-DLC の Ideation の代わりになり、AI-DLC は Inception から始まります。AI-DLC で開発しない場合も、開発の出発点として使えます。</p>
+  </div>
+</section>
+<section class="slide" data-chap="2. 参加者と役割">
+  <h2>参加者と役割</h2>
+  <div class="body">
+    <p class="sm">4〜6 人が目安。1 つのプロジェクトで 1 チーム、1 つのユースケース。チームが複数あれば、テーブルごとにプロジェクトとデータを分けます。AI アシスタントへの入力は、1 人の操作担当者が行います。</p>
+    <table class="t16 nw">
+      <tr><th>役割</th><th>参加</th><th>AI-DLC Discovery での役割</th></tr>
+      <tr><td>プロダクトオーナー</td><td>必須</td><td>ワークショップの前にキックオフページを書き、動かしたいビジネス指標と向きを確かめる。取り組む問題と最後の決定に責任を持ち、ロードマップを受け取る</td></tr>
+      <tr><td>エンジニアリングリード</td><td>必須</td><td>作れるかどうかを判断し、開発にとっての未知の点を挙げる</td></tr>
+      <tr><td>デザインの担当者</td><td>必要に応じて</td><td>プロトタイプを試し、利用者が使いこなせるかを判断する</td></tr>
+      <tr><td>データの担当者</td><td>必要に応じて</td><td>持ち込むデータの範囲と欠けているものを確かめ、ビジネス指標の現在の値（ベースライン）を用意する</td></tr>
+      <tr><td>サポート、営業の担当者</td><td>必要に応じて</td><td>AI アシスタントが描いた顧客像や顧客の声が、実際の顧客に合うかを確かめる。ビジネスとして成り立つかについて、サポートと営業の立場から懸念を挙げる</td></tr>
+      <tr><td>スポンサー</td><td>最初と報告会</td><td>最初に、候補を比べるときに何を重く見るかを決める。報告会で決定と次のステップを合意する</td></tr>
+      <tr><td>ファシリテーター</td><td>全体</td><td>進行と時間を管理し、考えて決めるのがチーム自身であるようにする</td></tr>
+    </table>
+    <p class="note">役割ごとに見るリスク（Cagan）: 価値とビジネスとしての成り立ちはプロダクトマネージャー、使いやすさはデザイナー、実現可能性はエンジニアリングリード。</p>
+  </div>
+</section>
+<section class="slide" data-chap="3. 持ち込むものと持ち帰るもの">
+  <h2>持ち込むもの</h2>
+  <div class="body">
+    <p class="sm">データの質と、チームが持ち込む候補や指標の質が、そのまま結論の質になります。準備に時間をかけてください。</p>
+    <table class="t17">
+      <tr><th style="width:23%">持ち込むもの</th><th style="width:37%">内容</th><th style="width:40%">事前に考えておくこと</th></tr>
+      <tr><td>キックオフページ</td><td>ワークショップの前に記入する 1 ページ（<code>discovery/kickoff.md</code>）。プロダクト、参加者と一人ひとりの考え、ビジネス指標とベースライン、すでにあるアイデア（候補のユースケース 3〜5 個）、データ、変えられないこと</td><td>一人ひとりが、主な問題は何だと考えているか。この取り組みで、どの数字を動かしたいのか</td></tr>
+      <tr><td>顧客データ</td><td>本番データ、Signal Brief、合成データセットのいずれか</td><td>どのチャネルのデータがあり、どれが欠けているか</td></tr>
+      <tr><td>テレメトリー（任意）</td><td>ジャーニーのステップごとの日次の集計。生のログやトレースは持ち込まない</td><td>顧客の行動を示すデータがあるか</td></tr>
+    </table>
+    <p class="note">※ Signal Brief: 匿名化したシグナルの要約</p>
+    <div class="callout"><p style="font-size:20px">個人情報は、ワークショップの前に自分たちの環境で取り除く。ワークショップの中で、AI アシスタントにデータを作らせない。</p></div>
+  </div>
+</section>
+<section class="slide" data-chap="3. 持ち込むものと持ち帰るもの">
+  <h2>持ち帰るもの</h2>
+  <div class="body">
+    <table>
+      <tr><th style="width:33%">持ち帰るもの</th><th style="width:33%">内容</th><th style="width:34%">何に使うか</th></tr>
+      <tr><td>選んだユースケースについての決定</td><td>開発に進めるか（commit）、方向転換するか（pivot）、保留するか（park）と、その理由</td><td>次に何をするかを決める</td></tr>
+      <tr><td>プロトタイプ</td><td>操作できる画面の試作。すべてのバージョンが残る</td><td>実際の利用者との会話を始める</td></tr>
+      <tr><td>Discovery brief</td><td>決定、エビデンス、範囲、未検証の仮説をまとめた 1 つの文書</td><td>開発の出発点にする</td></tr>
+      <tr><td>次のステップとロードマップ</td><td>開発の始め方、フォローアップ、Now、Next、Later のロードマップ</td><td>ワークショップの後の行動を決める</td></tr>
+    </table>
+    <p class="note">※ Now、Next、Later: それぞれ「今」「次」「その後」</p>
+    <div class="callout"><p>「作らない」と決めることも、よい結果。park にしても、エビデンスと学んだことは Discovery brief に残ります。</p></div>
+  </div>
+</section>
+<section class="slide" data-chap="4. 全体の流れ">
+  <h2>全体の流れ</h2>
+  <div class="body">
+    <div class="fig"><img src="images/fig-1-3-overall-flow.svg" alt="AI-DLC Discovery の全体の流れ"></div>
+    <div class="callout"><p style="font-size:20px">成果物はすべてファイルに残るので、何回かに分けて進めても、新しいチャットで続きから再開できます。</p></div>
+  </div>
+</section>
+<section class="slide" data-chap="4. 全体の流れ" data-theme="signals">
+  <h2>Signals <span class="tr">顧客シグナルの分析</span></h2>
+  <div class="body">
+    <p class="ph-lead"><b>顧客は何を伝えているか。</b>チームの思い込みを先に記録し、データで確かめる</p>
+    <div class="ph">
+      <div>
+        <div><div class="h3">実施内容</div><ol>
+          <li>分析を見る前に、チームの予想を書く（キックオフページの考えから下書き）</li>
+          <li>データの一覧（ソース、件数、期間、欠けているもの）を確かめる</li>
+          <li>AI アシスタントが分析し、シグナル分析レポートと仮説を下書きする</li>
+          <li>チームが上位のシグナルと顧客の声を読み、異議を出す</li>
+        </ol></div>
+        <div><div class="h3">背景にある考え方</div><ul class="rv">
+          <li><b>先に予想を書く:</b> 分析を見た後では、もとの考えを正直に思い出せない</li>
+          <li><b>件数より重さ:</b> 頻度、深刻度、到達範囲で問題の大きさを見る</li>
+          <li><b>言うこととすること:</b> 顧客の発言と、テレメトリーが示す行動を並べて見る</li>
+        </ul></div>
+      </div>
+      <div><div class="h3">成果物</div>
+        <table class="t16">
+          <tr><th style="width:43%">成果物</th><th style="width:57%">概要</th></tr>
+          <tr><td>チームの予想</td><td>分析の前の思い込みを、チームの言葉のまま記録したもの</td></tr>
+          <tr><td>シグナル分析レポート</td><td>上位の顧客の問題を、件数と顧客の声つきで示すレポート</td></tr>
+          <tr><td>仮説</td><td>データが残した問いに、検証の方法をつけたもの</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="slide" data-chap="4. 全体の流れ" data-theme="wb">
+  <h2 class="h2s">Working Backwards（前半）: ペルソナとユースケースの採点</h2>
+  <div class="body">
+    <p class="ph-lead"><b>どの問題を、誰のために、最初に解くか。</b>前半で、何に取り組むかを決める（Working Backwards: 顧客から逆算する手法）</p>
+    <div class="ph">
+      <div>
+        <div><div class="h3">実施内容</div><ol>
+          <li>データからペルソナ（具体的な利用者像）を 3 人作る。1 人は、いま満足している顧客にする</li>
+          <li>候補のユースケースから条件に合わないものを外し、残りを 6 つの評価軸で採点して、1 つ選ぶ</li>
+        </ol></div>
+        <div><div class="h3">背景にある考え方</div><ul class="rv">
+          <li><b>重みは先に固定する:</b> スコアを見てから評価軸の重みを動かすと、推したい候補のための後付けの理屈になる</li>
+        </ul></div>
+      </div>
+      <div><div class="h3">成果物</div>
+        <table class="t16">
+          <tr><th>成果物</th><th>概要</th></tr>
+          <tr><td>ペルソナ</td><td>顧客データから描いた利用者像。採点やプロトタイプの講評の基準になる</td></tr>
+          <tr><td>ユースケースの採点</td><td>取り組む問題を、エビデンスと理由つきで 1 つに決めた記録</td></tr>
+        </table>
+      </div>
+    </div>
+    <div class="callout"><p style="font-size:19px">ペルソナができたら、直接質問することもできます（任意）。1 人と話す方法と、複数のペルソナに同じ質問をして答えを比べる方法があります。</p></div>
+  </div>
+</section>
+<section class="slide" data-chap="4. 全体の流れ" data-theme="wb">
+  <h2 class="h2s">Working Backwards（後半）: PR/FAQ、PRD、最もリスクの高い前提</h2>
+  <div class="body">
+    <p class="ph-lead"><b>それをどう形にするか。</b>後半で、選んだ問題をどう届けるかを書く</p>
+    <div class="ph">
+      <div>
+        <div><div class="h3">実施内容</div><ol>
+          <li>顧客は誰か、問題は何か、どんな解決策か、体験はどう流れるか、成功をどう測るかの 5 つの問いに答える</li>
+          <li>PR/FAQ を書き、プロトタイプに進める状態かを確かめる</li>
+          <li>PRD を書き、何を作り、何を作らないかを決める</li>
+          <li>最もリスクの高い前提と、それを最初に試す人を決める</li>
+        </ol></div>
+        <div><div class="h3">背景にある考え方</div><ul class="rv">
+          <li><b>Amazon の Working Backwards:</b> 作る前に、発売日のプレスリリースと FAQ を書く（Bryar、Carr『Working Backwards』）</li>
+          <li><b>前提を 1 つに絞る:</b> 間違っていたら案が成り立たなくなる前提を、プロトタイプで確かめる（Ries の「信じて飛ぶ前提」）</li>
+        </ul></div>
+      </div>
+      <div><div class="h3">成果物</div>
+        <table class="t16">
+          <tr><th style="width:46%">成果物</th><th style="width:54%">概要</th></tr>
+          <tr><td>Working Backwards 文書</td><td>5 つの問いの答え。問題の捉え方と目標の数字をそろえる</td></tr>
+          <tr><td>機能の説明</td><td>解決策の候補から 1 つを選んだ結果</td></tr>
+          <tr><td>PR/FAQ</td><td>顧客への価値を、発表できる形で書いた文書</td></tr>
+          <tr><td>PRD</td><td>何を作り、何を作らないかを、優先度をつけて決めた文書</td></tr>
+          <tr><td>最もリスクの高い前提</td><td>プロトタイプで確かめることと、最初に試す人</td></tr>
+        </table>
+        <p class="note">※ PR/FAQ: Press Release / Frequently Asked Questions。発売時のプレスリリースと、想定される質問への回答をまとめた文書</p>
+        <p class="note">※ PRD: Product Requirements Document。プロダクト要求仕様書</p>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="slide" data-chap="4. 全体の流れ" data-theme="proto">
+  <h2>Prototype</h2>
+  <div class="body">
+    <p class="ph-lead"><b>それはどんな体験か。</b>操作できるプロトタイプを作り、講評を受け、少なくとも一度変える</p>
+    <div class="ph">
+      <div>
+        <div><div class="h3">実施内容</div><ol>
+          <li>4〜8 画面の画面構成案を作り、最もリスクの高い前提を確かめる場面に印をつける</li>
+          <li>AI アシスタントが、1 つの HTML ファイルでプロトタイプを作る</li>
+          <li>チームが試用し、各ペルソナが自分の立場で画面をたどって講評する</li>
+          <li>操作の再生を見て直すものを選び、新しいバージョンを作る</li>
+        </ol></div>
+        <div><div class="h3">背景にある考え方</div><ul class="rv">
+          <li><b>学ぶためのプロトタイプ:</b> 完成品ではなく、前提を確かめる最小の流れを作る</li>
+          <li><b>ペルソナの立場でたどる:</b> どこで迷ったかを、1 ステップずつ記録する</li>
+          <li><b>講評は仮説:</b> 実際の利用者による検証は、ワークショップの後に行う</li>
+        </ul></div>
+      </div>
+      <div><div class="h3">成果物</div>
+        <table class="t16">
+          <tr><th>成果物</th><th>概要</th></tr>
+          <tr><td>プロトタイプ</td><td>操作できる画面の試作。すべてのバージョンが残る</td></tr>
+          <tr><td>バージョンの記録と比較ページ</td><td>何を、なぜ変えたかの記録と、バージョンを並べて比べるページ</td></tr>
+          <tr><td>メモ</td><td>画面、主な流れ、前提を確かめる場面のまとめ</td></tr>
+          <tr><td>ペルソナによる講評</td><td>操作の記録と感想。価値と使いやすさを判断する主なエビデンス</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="slide" data-chap="4. 全体の流れ" data-theme="validate">
+  <h2>Validate <span class="tr">検証</span></h2>
+  <div class="body">
+    <p class="ph-lead"><b>何が失敗の原因になりうるか。成功をどう測るか。</b>決める前に失敗を証明しようとする。アンケートは待たない</p>
+    <div class="ph">
+      <div>
+        <div><div class="h3">実施内容</div><ol>
+          <li>直したプロトタイプを、ペルソナがもう一度たどる</li>
+          <li>4 つのリスクを、それぞれエビデンスで判定する</li>
+          <li>プレモーテムで、失敗の理由を挙げる</li>
+          <li>成功基準、導入の担当者、やめる判断の基準を決める</li>
+          <li>顧客の問題に優先順位をつける</li>
+          <li>commit、pivot、park のどれにするかを決める</li>
+        </ol></div>
+        <div><div class="h3">背景にある考え方</div><ul class="rv">
+          <li><b>4 つのリスク:</b> 価値、使いやすさ、実現可能性、事業性（Cagan）</li>
+          <li><b>プレモーテム:</b> 失敗したと仮定して、原因を先に挙げる（Klein）</li>
+          <li><b>やめる基準を先に決める:</b> 結果を見る前に、日付と数字で決める</li>
+        </ul></div>
+      </div>
+      <div><div class="h3">成果物</div>
+        <table class="t16">
+          <tr><th style="width:35%">成果物</th><th style="width:65%">概要</th></tr>
+          <tr><td>リスクレビュー</td><td>4 つのリスクの判定、事業性の確認、プレモーテム、成功基準。決定の根拠になる</td></tr>
+          <tr><td>問題の優先順位</td><td>顧客の問題のバックログと、未検証の仮説</td></tr>
+          <tr><td>決定</td><td>commit、pivot、park と、その理由と、開発の前の条件</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="slide" data-chap="4. 全体の流れ" data-theme="handoff">
+  <h2>Handoff <span class="tr">引き渡し</span></h2>
+  <div class="body">
+    <p class="ph-lead"><b>開発は何から始めるか。</b>決めたこと、根拠、分からないことを、開発に渡せる形にする</p>
+    <div class="ph">
+      <div>
+        <div><div class="h3">実施内容</div><ol>
+          <li>必要な成果物がすべてそろっているかを確かめる</li>
+          <li>開発の進め方（AI-DLC、ほかの方法、開発しない）を確かめる</li>
+          <li>Discovery brief を書く</li>
+          <li>次のステップと、プロダクトオーナー向けのロードマップを書く</li>
+        </ol><p class="note" style="margin-top:4px">この後、報告会で、スポンサーに決定と次のステップを見せる</p></div>
+        <div><div class="h3">背景にある考え方</div><ul class="rv">
+          <li><b>1 つの文書で渡す:</b> 参加していない人や AI-DLC が読んで始められるように書く。技術の選定は書かない</li>
+          <li><b>条件で並べるロードマップ:</b> Now、Next、Later を、日付ではなく条件で並べる</li>
+        </ul></div>
+      </div>
+      <div><div class="h3">成果物</div>
+        <table class="t16">
+          <tr><th>成果物</th><th>概要</th></tr>
+          <tr><td>Discovery brief</td><td>決定、エビデンス、範囲、未検証の仮説をまとめた、開発の出発点になる 1 つの文書</td></tr>
+          <tr><td>次のステップとロードマップ</td><td>開発の始め方、開発の前の条件、フォローアップと、Now、Next、Later のロードマップ</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="slide" data-chap="4. 全体の流れ">
+  <h2>AI が下書きし、チームが決める</h2>
+  <div class="body">
+    <p>進め方の原則は、5 つのフェーズのどこでも変わりません。</p>
+    <div class="blocks b2" style="margin-top:8px">
+      <div class="block"><h3>チームが決める</h3><ul><li>AI アシスタントが、データを分析し、エビデンスをつけて下書きする</li><li>チームは読み、確定するか、理由をつけて上書きするか、異議を出す</li><li>スコアも決定も、チームが確定するまでは下書き</li></ul></div>
+      <div class="block"><h3>エビデンスのラベル</h3><ul><li>成果物のすべての主張に、ラベルがつく</li><li><b>Known</b>（データで裏付けあり）、<b>Assumed</b>（仮定）、<b>Needs evidence</b>（要エビデンス）</li><li>どこが分かっていて、どこが仮定なのかが一目で分かる</li></ul></div>
+    </div>
+  </div>
+</section>
+<section class="slide" data-chap="まとめ">
+  <h2>まとめ</h2>
+  <div class="body">
+    <ul class="rv" style="gap:16px">
+      <li style="font-size:24px">AI-DLC Discovery は、顧客のエビデンスから「最初に作るもの」を決め、開発の出発点になる Discovery brief を作る方法論。Discovery brief は AI-DLC の Inception への入力になる</li>
+      <li style="font-size:24px">ワークショップの前に、キックオフページと顧客データを用意する。持ち帰るのは、決定、プロトタイプ、Discovery brief、次のステップとロードマップ</li>
+      <li style="font-size:24px">5 つのフェーズは、顧客の声を聞き（Signals）、顧客から逆算して書き（Working Backwards）、触れるもので試し（Prototype）、壊そうとしてから決め（Validate）、開発に渡す（Handoff）流れ</li>
+      <li style="font-size:24px">どのフェーズでも、AI アシスタントが分析と下書きを引き受け、チームが異議を出し、上書きし、決める</li>
+    </ul>
+    <div class="quote" style="margin-top:12px;font-size:26px">持ち帰るのは、答えと、まだ答えの出ていない問い</div>
+  </div>
+</section>
+</div>
+<script>
+(() => {
+  const deck = document.getElementById('deck');
+  const slides = Array.from(deck.querySelectorAll('.slide'));
+  const total = slides.length;
+  slides.forEach((s, i) => {
+    const n = document.createElement('div');
+    n.className = 'pno'; n.textContent = (i + 1) + ' / ' + total;
+    s.appendChild(n);
+    const chap = s.dataset.chap;
+    if (chap && !s.classList.contains('divider') && !s.classList.contains('cover')) {
+      const c = document.createElement('div');
+      c.className = 'chap'; c.textContent = chap;
+      s.insertBefore(c, s.firstChild);
+    }
+  });
+  let cur = 0;
+  function fit() {
+    const k = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+    deck.style.transform = 'translate(-50%, -50%) scale(' + k + ')';
+  }
+  function show(i, push) {
+    cur = Math.max(0, Math.min(total - 1, i));
+    slides.forEach((s, j) => s.classList.toggle('active', j === cur));
+    if (push !== false) history.replaceState(null, '', '#' + (cur + 1));
+  }
+  function fromHash() {
+    const n = parseInt(location.hash.slice(1), 10);
+    show(isNaN(n) ? 0 : n - 1, false);
+  }
+  document.addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key;
+    if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(k)) { e.preventDefault(); show(cur + 1); }
+    else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(k)) { e.preventDefault(); show(cur - 1); }
+    else if (k === 'Home') show(0);
+    else if (k === 'End') show(total - 1);
+    else if (k === 'f' || k === 'F') {
+      if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen();
+    }
+  });
+  document.addEventListener('click', e => {
+    if (e.target.closest('a')) return;
+    if (e.clientX < window.innerWidth / 3) show(cur - 1); else show(cur + 1);
+  });
+  window.addEventListener('resize', fit);
+  window.addEventListener('hashchange', fromHash);
+  fit(); fromHash();
+})();
+</script>
+</body>
+</html>
